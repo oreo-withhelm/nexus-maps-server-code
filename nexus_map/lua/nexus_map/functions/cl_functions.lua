@@ -1,0 +1,5 @@
+hook.Add("InitPostEntity", "Nexus:Maps:InitPostEntity", function()
+    net.Start("Nexus:Maps:PlayerDetails")
+    net.WriteString(system.GetCountry())
+    net.SendToServer()
+end)
