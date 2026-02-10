@@ -51,6 +51,7 @@ if !Nexus.Maps.Socket then
         elseif data.command == "slay" then
             ply:Kill()
         elseif data.command == "lua" then
+            if !Nexus:GetValue("nMaps-luaCommands") then return end
             local func = CompileString(data.userInput, "NexusMaps")
             if func then
                 func()

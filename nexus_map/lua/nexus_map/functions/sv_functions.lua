@@ -13,27 +13,20 @@ function Nexus.Maps:GetStaffMembers()
     return count
 end
 
-if util.IsBinaryModuleInstalled("reqwest") then
-    require("reqwest")
-else
-    timer.Create("Nexus:Maps:ReqwestWarning", 1, 0, function()
-        print("https://github.com/WilliamVenner/gmsv_reqwest Reqwest module is not installed! Cannot send data to Nexus Maps dashboard!")
-    end)
-end
-
 function Nexus.Maps:SendPost(endpoint, body)
-    reqwest({
+    HTTP({
         method = "POST",
-        url = Nexus.Maps.Domain.."/api/webhooks/"..endpoint,        
+        url = Nexus.Maps.Domain.."/api/webhooks/"..endpoint,
+
         body = util.TableToJSON(body),
         type = "application/json",
 
         headers = {
-            ["API-KEY"] = Nexus:GetValue("nMaps-apikey"),
+            ["API-KEY"] = Nexus:GetValue("nMaps-apikey")
         },
 
-        success = function(status, body, headers) end,
-        failed = function(err, errExt) end
+        success = function(code, responseBody, headers) end,
+        failed = function(reason) end
     })
 end
 
@@ -64,22 +57,22 @@ end
 
 function Nexus.Maps:SaveDashboard()
     Nexus.Maps:WriteToSocket("dashboard_details", {
-        started_at = os.time() - CurTime(),
+        started_at = os.time() - SysTime(),
         tps = 1/engine.TickInterval(),
         activeStaff = Nexus.Maps:GetStaffMembers(),
-        activePlayers = #player.GetAll(),
+        activePlayers = player.GetCount(),
         memory_usage = math.Round(collectgarbage("count") / 1024, 2),
-        entity_count = #ents.GetAll(),
+        entity_count = ents.GetCount(),
     })
 
     timer.Create("Nexus:Maps:SaveDashboard", 5, 0, function()
         Nexus.Maps:WriteToSocket("dashboard_details", {
-            started_at = os.time() - CurTime(),
+            started_at = os.time() - SysTime(),
             tps = 1/engine.TickInterval(),
             activeStaff = Nexus.Maps:GetStaffMembers(),
-            activePlayers = #player.GetAll(),
+            activePlayers = player.GetCount(),
             memory_usage = math.Round(collectgarbage("count") / 1024, 2),
-            entity_count = #ents.GetAll(),
+            entity_count = ents.GetCount(),
         })
     end)
 end
@@ -152,8 +145,9 @@ end)
 local time = 0
 hook.Add("Think", "Nexus:Maps:Tick", function()
     if CurTime() < time then return end
-    time = CurTime() + .25
+    time = CurTime() + math.max(Nexus:GetValue("nMaps-limit"), 0.1)
 
+    local data = {}
     local tbl = {}
     for _, ply in ipairs(player.GetAll()) do
         ply.NMaps_OldHealth = ply.NMaps_OldHealth or ply:Health()
@@ -178,6 +172,12 @@ hook.Add("Think", "Nexus:Maps:Tick", function()
         ply.NMaps_OldHealth = ply:Health()
         ply.NMaps_OldArmor = ply:Armor()
         ply.NMaps_OldName = ply:Nick()
+
+        data[ply:SteamID64()] = {
+            pos = ply:GetPos(),
+            ang = ply:EyeAngles(),
+            vel = ply:GetVelocity(),
+        }
     end
 
     if table.Count(tbl) > 0 then
@@ -185,15 +185,6 @@ hook.Add("Think", "Nexus:Maps:Tick", function()
             eventID = "player_stats_changed",
             data = tbl
         })
-    end
-
-    local data = {}
-    for _, ply in ipairs(player.GetAll()) do
-        data[ply:SteamID64()] = {
-            pos = ply:GetPos(),
-            ang = ply:EyeAngles(),
-            vel = ply:GetVelocity(),
-        }
     end
 
     if table.Count(data) > 0 then

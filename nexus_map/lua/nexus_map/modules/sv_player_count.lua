@@ -1,6 +1,6 @@
 local MODULE = {}
 MODULE.GetValue = function()
-    return #player.GetAll()
+    return player.GetCount()
 end
 
 Nexus.Maps.Modules["player_count"] = MODULE

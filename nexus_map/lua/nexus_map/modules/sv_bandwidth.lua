@@ -50,16 +50,12 @@ if !Nexus.Maps.AlteredNetworking then
         return original_net_SendOmit(ply)
     end
 
-    local next_print = CurTime() + 1
-    hook.Add("Think", "Nexus:Maps:MonitorNetworking", function()
-        if CurTime() >= next_print then
-            Nexus.Maps.NetStats.MaxIncoming = math.max(Nexus.Maps.NetStats.MaxIncoming, Nexus.Maps.NetStats.Incoming)
-            Nexus.Maps.NetStats.MaxOutgoing = math.max(Nexus.Maps.NetStats.MaxOutgoing, Nexus.Maps.NetStats.Outgoing)
+    timer.Create("Nexus:Maps:MonitorNetworking", 1, 0, function()
+        Nexus.Maps.NetStats.MaxIncoming = math.max(Nexus.Maps.NetStats.MaxIncoming, Nexus.Maps.NetStats.Incoming)
+        Nexus.Maps.NetStats.MaxOutgoing = math.max(Nexus.Maps.NetStats.MaxOutgoing, Nexus.Maps.NetStats.Outgoing)
 
-            Nexus.Maps.NetStats.Incoming = 0
-            Nexus.Maps.NetStats.Outgoing = 0            
-            next_print = CurTime() + 1
-        end
+        Nexus.Maps.NetStats.Incoming = 0
+        Nexus.Maps.NetStats.Outgoing = 0            
     end)
 end
 
