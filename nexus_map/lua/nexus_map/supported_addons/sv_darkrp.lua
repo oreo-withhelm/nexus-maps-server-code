@@ -166,7 +166,7 @@ hook.Add("Nexus:Maps:PrePeriodicSave", "Nexus:Maps:DarkRP", function(callback)
     end
 
     // Richest Players
-    MySQLite.queueQuery("SELECT rpname, wallet FROM darkrp_player WHERE LENGTH(uid) >= 17 ORDER BY wallet DESC LIMIT 10;", function(results)
+    MySQLite.query("SELECT rpname, wallet FROM darkrp_player WHERE LENGTH(uid) >= 17 ORDER BY wallet DESC LIMIT 10;", function(results)
         data.pie["Richest Players"] = {}
         for _, v in ipairs(results or {}) do
             table.insert(data.pie["Richest Players"], {title = v.rpname, value = tonumber(v.wallet)})
@@ -179,7 +179,7 @@ hook.Add("Nexus:Maps:PrePeriodicSave", "Nexus:Maps:DarkRP", function(callback)
     end)
 
     // Total Server Wealth
-    MySQLite.queueQuery("SELECT SUM(wallet) as totalMoney FROM darkrp_player WHERE LENGTH(uid) >= 17;", function(results)
+    MySQLite.query("SELECT SUM(wallet) as totalMoney FROM darkrp_player WHERE LENGTH(uid) >= 17;", function(results)
         if results and results[1] and results[1]["totalMoney"] then
             data.numeric["Total Economy Value"] = tonumber(results[1]["totalMoney"]) or 0
         end
