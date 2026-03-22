@@ -26,7 +26,7 @@ function Nexus.Maps:SendPost(endpoint, body)
         },
 
         success = function(code, responseBody, headers) end,
-        failed = function(reason) end
+        failed = function(reason) print("[ Nexus Maps ] Failed to send POST request to endpoint: "..endpoint.." Reason: "..reason) end
     })
 end
 
@@ -45,13 +45,11 @@ function Nexus.Maps:PeriodicSave()
 
     hook.Run("Nexus:Maps:PrePeriodicSave", callback)
 
-    timer.Create("Nexus:Maps:PeriodicSave", 60, 0, function()
+    timer.Create("Nexus:Maps:PeriodicSave", 10, 0, function()
         print("Nexus Maps: Performing periodic save...")
-        Nexus.Maps:SendPost("server/save-metrics", data)
+        Nexus.Maps:WriteToSocket("save_metrics", data)
 
-        timer.Create("Nexus:Maps:PeriodicSave", 60*29, 0, function()
-            Nexus.Maps:PeriodicSave()
-        end)
+        Nexus.Maps:PeriodicSave()
     end)
 end
 

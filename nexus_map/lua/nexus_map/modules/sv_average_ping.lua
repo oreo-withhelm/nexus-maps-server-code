@@ -5,7 +5,9 @@ MODULE.GetValue = function()
     for _, v in ipairs(players) do
         total = total + v:Ping()
     end
-    return total / #players
+
+    local count = #players
+    return count > 0 and (total / count) or 0
 end
 
 Nexus.Maps.Modules["average_ping"] = MODULE

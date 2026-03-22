@@ -8,22 +8,57 @@ else
 end
 
 local address = Nexus.Maps.IsTesting and Nexus.Maps.TestingSocket or Nexus.Maps.ProductionSocket
+
 if !Nexus.Maps.Socket then
     Nexus.Maps.Socket = GWSockets.createWebSocket(address.."/")
     Nexus.Maps.Socket:setHeader("Authorization", "Bearer "..Nexus:GetValue("nMaps-apikey"))
     Nexus.Maps.Socket:setMessageCompression(true)
+    Nexus.Maps.Socket:setMessageCompression(true)
+
+    function Nexus.Maps.Socket:onConsoleCommand(data)
+        if !data then return end
+
+        game.ConsoleCommand(data .. "\n")
+    end
 
     function Nexus.Maps.Socket:onMessage(data)
-        print("[ Nexus Maps ] Executing command '"..data.."'")
-
         if !data then return end
-        if string.Left(data, 13) != "playerAction|" then return end
+        
+        local sep = string.find(data, "|")
+        if !sep then return end
 
-        data = string.sub(data, 14)
+        local id = string.sub(data, 1, sep - 1)
+        local body = string.sub(data, sep + 1)
+
+        if id == "playerAction" then
+            self:onPlayerAction(body)
+        elseif id == "consoleCommand" then
+            self:onConsoleCommand(body)
+        elseif id == "sqliteQuery" then
+            self:onSQLiteQuery(body)
+        end
+    end
+
+    function Nexus.Maps.Socket:onSQLiteQuery(data)
         data = util.JSONToTable(data)
+        if !data or !data.query or !data.requestId then return end
 
+        local result = sql.Query(data.query)
+        local err = sql.LastError()
+        
+        local payload = {
+            requestId = data.requestId,
+            results = result,
+            error = (result == false) and err or nil
+        }
+
+        Nexus.Maps:WriteToSocket("sqlite_response", payload)
+    end
+
+    function Nexus.Maps.Socket:onPlayerAction(data)
+        print("[ Nexus Maps ] Executing action...")
+        data = util.JSONToTable(data)
         if !data then return end
-
         if (!data.command or !data.steamId or !data.userInput) then return end
 
         local ply = player.GetBySteamID64(data.steamId)
@@ -65,11 +100,13 @@ if !Nexus.Maps.Socket then
     end
 
     function Nexus.Maps.Socket:onDisconnected()
+        self.IsConnected = false
         print("[ Nexus Maps ] WebSocket Disconnected.")
         Nexus.Maps.Socket:open()
     end
 
     function Nexus.Maps.Socket:onConnected()
+        self.IsConnected = true
         print("[ Nexus Maps ] WebSocket Connected.")
         Nexus.Maps:InitializeWebsocket()
     end
