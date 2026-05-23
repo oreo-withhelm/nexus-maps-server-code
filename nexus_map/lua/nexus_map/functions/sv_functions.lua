@@ -80,12 +80,41 @@ function Nexus.Maps:InitializeWebsocket()
     Nexus.Maps:SaveDashboard()
     Nexus.Maps:PeriodicSave()
 
+    Nexus.Maps:WriteToSocket("information", { name = GetHostName(), map = game.GetMap(), gamemode = engine.ActiveGamemode() })
+
     for _, ply in ipairs(player.GetAll()) do
         Nexus.Maps:WriteToSocket("player_data", {
             eventID = "player_connect",
             steamID64 = ply:SteamID64(),
             name = ply:Nick(),
         })
+    end
+
+    -- Sync existing player-spawned props on startup/reconnect
+    for _, ent in ipairs(ents.FindByClass("prop_physics")) do
+        local ownerSteam = ent.NMaps_OwnerSteamID64
+        if not ownerSteam and ent.CPPIGetOwner then
+            local owner = ent:CPPIGetOwner()
+            if IsValid(owner) and owner:IsPlayer() then
+                ownerSteam = owner:SteamID64()
+            end
+        end
+
+        if ownerSteam then
+            ent.NMaps_UniqueID = ent.NMaps_UniqueID or ent:EntIndex()
+            ent.NMaps_OwnerSteamID64 = ownerSteam
+
+            local size = ent:OBBMaxs() - ent:OBBMins()
+            Nexus.Maps:WriteToSocket("prop_data", {
+                eventID = "prop_spawned",
+                id = tostring(ent.NMaps_UniqueID),
+                model = ent:GetModel(),
+                pos = tostring(ent:GetPos()),
+                ang = tostring(ent:GetAngles()),
+                size = tostring(size),
+                owner = ownerSteam
+            })
+        end
     end
 end
 
@@ -109,14 +138,47 @@ hook.Add("PlayerInitialSpawn", "Nexus:Maps:PlayerInitialSpawn", function(ply)
 end)
 
 hook.Add("PlayerDisconnected", "Nexus:Maps:PlayerDisconnected", function(ply)
-    Nexus.Maps:SendPost("player/disconnected", { steamid64 = ply:SteamID64(), unixTime = os.time() })
+    local steamid64 = ply:SteamID64()
+    Nexus.Maps:SendPost("player/disconnected", { steamid64 = steamid64, unixTime = os.time() })
 
     Nexus.Maps:WriteToSocket("player_data", {
         eventID = "player_disconnect",
-        steamID64 = ply:SteamID64(),
+        steamID64 = steamid64,
         name = ply:Nick(),
     })
 end)
+
+hook.Add("PlayerSpawnedProp", "Nexus:Maps:PlayerSpawnedProp", function(ply, model, ent)
+    if !Nexus:GetValue("nMaps-enableprops") then return end
+
+    local uniqueID = ent:EntIndex()
+    ent.NMaps_OwnerSteamID64 = ply:SteamID64()
+    ent.NMaps_UniqueID = uniqueID
+
+    local size = ent:OBBMaxs() - ent:OBBMins()
+
+    Nexus.Maps:WriteToSocket("prop_data", {
+        eventID = "prop_spawned",
+        id = tostring(uniqueID),
+        model = model,
+        pos = tostring(ent:GetPos()),
+        ang = tostring(ent:GetAngles()),
+        size = tostring(size),
+        owner = ply:SteamID64()
+    })
+end)
+
+hook.Add("EntityRemoved", "Nexus:Maps:PropRemoved", function(ent)
+    if !Nexus:GetValue("nMaps-enableprops") then return end
+
+    if ent:GetClass() == "prop_physics" and ent.NMaps_UniqueID then
+        Nexus.Maps:WriteToSocket("prop_data", {
+            eventID = "prop_removed",
+            id = tostring(ent.NMaps_UniqueID)
+        })
+    end
+end)
+
 
 hook.Add("Initialize", "Nexus:Maps:Initialize", function()
     Nexus.Maps:SendPost("server/initialized", { name = GetHostName(), map = game.GetMap(), gamemode = gmod.GetGamemode().Name or "Unknown" })
@@ -189,6 +251,35 @@ hook.Add("Think", "Nexus:Maps:Tick", function()
         Nexus.Maps:WriteToSocket("player_data", {
             eventID = "player_position",
             data = data
+        })
+    end
+
+    if !Nexus:GetValue("nMaps-enableprops") then return end
+    -- Check tracked props for movement/rotation changes
+    local propUpdates = {}
+    for _, ent in ipairs(ents.FindByClass("prop_physics")) do
+        if ent.NMaps_UniqueID then
+            local pos = ent:GetPos()
+            local ang = ent:GetAngles()
+
+            ent.NMaps_OldPos = ent.NMaps_OldPos or pos
+            ent.NMaps_OldAng = ent.NMaps_OldAng or ang
+
+            if pos:DistToSqr(ent.NMaps_OldPos) > 0.01 or ang:Forward():Dot(ent.NMaps_OldAng:Forward()) < 0.9999 or ang:Up():Dot(ent.NMaps_OldAng:Up()) < 0.9999 then
+                propUpdates[tostring(ent.NMaps_UniqueID)] = {
+                    pos = tostring(pos),
+                    ang = tostring(ang)
+                }
+                ent.NMaps_OldPos = pos
+                ent.NMaps_OldAng = ang
+            end
+        end
+    end
+
+    if table.Count(propUpdates) > 0 then
+        Nexus.Maps:WriteToSocket("prop_data", {
+            eventID = "prop_updated",
+            data = propUpdates
         })
     end
 end)

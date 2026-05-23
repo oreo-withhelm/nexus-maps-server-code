@@ -10,9 +10,8 @@ end
 local address = Nexus.Maps.IsTesting and Nexus.Maps.TestingSocket or Nexus.Maps.ProductionSocket
 
 if !Nexus.Maps.Socket then
-    Nexus.Maps.Socket = GWSockets.createWebSocket(address.."/")
+    Nexus.Maps.Socket = GWSockets.createWebSocket(address)
     Nexus.Maps.Socket:setHeader("Authorization", "Bearer "..Nexus:GetValue("nMaps-apikey"))
-    Nexus.Maps.Socket:setMessageCompression(true)
     Nexus.Maps.Socket:setMessageCompression(true)
 
     function Nexus.Maps.Socket:onConsoleCommand(data)
@@ -96,13 +95,17 @@ if !Nexus.Maps.Socket then
 
     function Nexus.Maps.Socket:onError(message)
         print("[ Nexus Maps ] WebSocket Error: "..message)
-        Nexus.Maps.Socket:open()
+        -- Do not call :open() here; let onDisconnected handle it via a timer
     end
 
     function Nexus.Maps.Socket:onDisconnected()
         self.IsConnected = false
-        print("[ Nexus Maps ] WebSocket Disconnected.")
-        Nexus.Maps.Socket:open()
+        print("[ Nexus Maps ] WebSocket Disconnected. Reconnecting in 5 seconds...")
+        timer.Simple(5, function()
+            if Nexus.Maps.Socket and not Nexus.Maps.Socket.IsConnected then
+                Nexus.Maps.Socket:open()
+            end
+        end)
     end
 
     function Nexus.Maps.Socket:onConnected()

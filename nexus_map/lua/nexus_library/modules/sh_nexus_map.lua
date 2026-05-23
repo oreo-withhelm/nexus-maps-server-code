@@ -3,6 +3,7 @@ Nexus:AddLanguages("nMaps", "en", {
     [":AdminRanks"] = "Usergroups that are counted as admins on the dashboard",
     [":Limit"] = "How often player data is synced with the API (s). Lower = Higher accuracy but higher server load.",
     [":Enable Lua Commands"] = "Allow execution of Lua commands from the dashboard. Use with caution.",
+    [":Enable Props"] = "Enable props networking",
 })
 
 Nexus.Builder:Start()
@@ -54,6 +55,19 @@ Nexus.Builder:Start()
         showSelected = true,
 
         label = {":Enable Lua Commands", "nMaps"},
+        buttons = {
+            {text = "✅", value = true},
+            {text = "X", value = false},
+        },
+        onChange = function(value) end,
+    })
+
+    :AddButtons({
+        id = "nMaps-enableprops",
+        defaultValue = true,
+        showSelected = true,
+
+        label = {":Enable Props", "nMaps"},
         buttons = {
             {text = "✅", value = true},
             {text = "X", value = false},
